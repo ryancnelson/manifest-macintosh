@@ -1,4 +1,6 @@
-# Manifest Macintosh
+# Manifest Macintosh — Retro Apps for Classic Mac OS 7
+
+Describe an app to your AI coding agent and build it for **System 7**, Apple’s classic Macintosh operating system from 1991. The target is a Macintosh Plus with a Motorola 68000 processor, 4 MB of RAM and a 512 × 342 black-and-white display.
 
 **Christmas Eve update 🎄**
 
@@ -8,7 +10,7 @@ I’m writing this on my iPhone on Christmas Eve, so for now we’re sharing jus
 
 > make a space invaders clone on a Mac plus os7 machine
 
-[**Undertow**](examples/Undertow.blood) is an underwater arcade shooter written in Blood. Here it is running offline on my iPhone, inside an emulated Macintosh Plus with 4 MB of RAM and System 7.
+[**Undertow**](examples/Undertow.blood) is an underwater arcade shooter written in Blood. Here it is running offline on my iPhone, on an emulated Macintosh Plus running System 7.0.1.
 
 [![Undertow’s title screen on the System 7 desktop in Nugget Pocket, with touch controls and the Offline ready indicator](docs/undertow-system-7.webp)](https://bsky.app/profile/ryan.net/post/3n5eujcjqzc2t)
 
@@ -16,7 +18,9 @@ I’m writing this on my iPhone on Christmas Eve, so for now we’re sharing jus
 
 ## How it works
 
-Build a native 68000 Macintosh application in Blood, translate WebAssembly to C with WABT, and package the result on a Retro68 HFS floppy. Bring your own classic Mac or use [Infinite Mac](https://infinitemac.org/).
+The agent writes the app in Blood. The Blood compiler produces WebAssembly, WABT’s `wasm2c` translates it to C, and Retro68 builds a native 68k application and packages it on an HFS floppy image (`.dsk`).
+
+Open the floppy in Finder on a compatible classic Mac running System 7. On a modern Mac, PC or phone, use an emulator such as [Infinite Mac](https://infinitemac.org/).
 
 ## Experimental cloud demo
 
