@@ -4,9 +4,15 @@
 
 I’m writing this on my iPhone on Christmas Eve, so for now we’re sharing just the [blood-mac AI skill](.github/skills/blood-mac/SKILL.md). We’re working on getting the full demo running in GitHub Codespaces or AWS CloudShell.
 
-Give your coding agent access to this repository and try a prompt like this one.
+## From prompt to Mac Plus
 
-> Use the blood-mac skill to build a pixel editor for a Macintosh Plus running System 7. Give me the Blood source and a floppy image I can open in Infinite Mac.
+> make a space invaders clone on a Mac plus os7 machine
+
+[**Undertow**](examples/Undertow.blood) is an underwater arcade shooter written in Blood. Here it is running offline on my iPhone, inside an emulated Macintosh Plus with 4 MB of RAM and System 7.
+
+[![Undertow’s title screen on the System 7 desktop in Nugget Pocket, with touch controls and the Offline ready indicator](docs/undertow-system-7.webp)](https://bsky.app/profile/ryan.net/post/3n5eujcjqzc2t)
+
+[See the original post on Bluesky](https://bsky.app/profile/ryan.net/post/3n5eujcjqzc2t)
 
 ## How it works
 
