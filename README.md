@@ -1,6 +1,6 @@
 # Manifest Macintosh — Retro Apps for Classic Mac OS 7
 
-Describe an app to your AI coding agent and build it for **System 7**, Apple’s classic Macintosh operating system from 1991. The target is a Macintosh Plus with a Motorola 68000 processor, 4 MB of RAM and a 512 × 342 black-and-white display.
+Show [this](.github/skills/blood-mac/SKILL.md) to Claude or Codex, and watch it go “brrrrrrr.”
 
 **Christmas Eve update 🎄**
 
@@ -17,6 +17,8 @@ I’m writing this on my iPhone on Christmas Eve, so for now we’re sharing jus
 [See the original post on Bluesky](https://bsky.app/profile/ryan.net/post/3n5eujcjqzc2t)
 
 ## How it works
+
+The target is a Macintosh Plus with a Motorola 68000 processor, 4 MB of RAM and a 512 × 342 black-and-white display.
 
 The agent writes the app in Blood. The Blood compiler produces WebAssembly, WABT’s `wasm2c` translates it to C, and Retro68 builds a native 68k application and packages it on an HFS floppy image (`.dsk`).
 
