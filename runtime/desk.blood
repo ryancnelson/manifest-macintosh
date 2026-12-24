@@ -1,0 +1,40 @@
+namespace app
+// The current window is selected by window(), select(), or the last event.
+extern service Desk {
+    fn window(w: u32, h: u32, title: [u8]) -> u32 = "desk_window";
+    fn select(id: u32) = "desk_select";
+    fn title(text: [u8]) = "desk_title";
+    fn close() = "desk_close";
+    fn fill(x: u32, y: u32, w: u32, h: u32, ink: u32) = "desk_fill";
+    fn frame(x: u32, y: u32, w: u32, h: u32) = "desk_frame";
+    fn text(x: u32, y: u32, text: [u8], ink: u32) = "desk_text";
+    fn width(text: [u8]) -> u32 = "desk_width";
+    fn mono(x: u32, y: u32, text: [u8], inverse: u32) = "desk_mono";
+    fn number(x: u32, y: u32, value: u32, ink: u32) = "desk_num";
+    fn pattern(x: u32, y: u32, w: u32, h: u32, rows: [u8]) = "desk_pattern";
+    fn bitmap(x: u32, y: u32, w: u32, h: u32, data: [u8]) = "desk_bitmap";
+    fn beep() = "desk_beep";
+    fn show() = "desk_show";
+    fn event() -> u32 = "desk_event";
+    fn wait(ms: u32) -> u32 = "desk_wait";
+    fn millis() -> u32 = "desk_millis";
+    fn id() -> u32 = "desk_id";
+    fn x() -> i32 = "desk_x";
+    fn y() -> i32 = "desk_y";
+    fn clicks() -> u32 = "desk_clicks";
+    fn key() -> u32 = "desk_key";
+    fn seed() -> u32 = "nug_seed";
+}
+pub const WHITE: u32 = 0
+pub const BLACK: u32 = 1
+pub const GRAY: u32 = 2
+pub const INVERT: u32 = 3
+pub const DOWN: u32 = 1
+pub const UP: u32 = 2
+pub const DRAG: u32 = 3
+pub const KEY: u32 = 4
+pub const CLOSED: u32 = 6
+pub const TIMEOUT: u32 = 7
+@export("nug_run")
+pub fn nug_run() -> u32 needs { Desk } { run() }
+pub fn root() {}

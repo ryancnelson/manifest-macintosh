@@ -1,0 +1,7 @@
+Package {
+    name: "nug"
+    src: "."
+    entry: "app.root"
+    caps: []
+    ffi: Ffi { symbols: ["nug_*", "desk_*"] }
+}

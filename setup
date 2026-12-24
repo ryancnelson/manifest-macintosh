@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+docker build --platform linux/amd64 -t manifest-tools -f runtime/Dockerfile runtime
+docker pull --platform linux/amd64 ghcr.io/autc04/retro68@sha256:4209fcd19d391ea8b5323f8e74453ec4e12f8e1c1b496070e77b009c43e70096

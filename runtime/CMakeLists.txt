@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.10)
+project(Blood C CXX)
+add_application(${APP} port.c)
+target_compile_options(${APP} PRIVATE -m68000 -Os -ffunction-sections -fdata-sections)
+set_target_properties(${APP} PROPERTIES LINK_FLAGS "-Wl,-gc-sections -Wl,--mac-strip-macsbug")

@@ -1,0 +1,20 @@
+namespace app
+
+fn run() -> u32 needs { Desk } {
+    if Desk.window(246, 112, "Welcome") == 0 { return 1 }
+    Desk.fill(0, 0, 246, 112, WHITE)
+    Desk.fill(0, 0, 246, 25, BLACK)
+    Desk.text(12, 7, "Hello from Blood!", WHITE)
+    Desk.text(12, 38, "Click here or press Space.", BLACK)
+    Desk.frame(12, 62, 222, 36)
+    Desk.text(24, 74, "Count", BLACK)
+    let count: u32 = 0
+    while true {
+        Desk.fill(90, 68, 132, 22, WHITE)
+        Desk.number(94, 74, count, BLACK)
+        let e = Desk.event()
+        if e == 0 || e == CLOSED { break }
+        if e == DOWN || (e == KEY && Desk.key() == 32) { count += 1 }
+    }
+    0
+}

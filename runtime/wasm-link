@@ -1,0 +1,2 @@
+#!/bin/sh
+exec wasm-ld "$@" --allow-undefined -z stack-size=16384 --initial-memory=65536 --max-memory=65536

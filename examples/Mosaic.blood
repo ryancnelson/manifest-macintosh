@@ -1,0 +1,96 @@
+namespace app
+
+// Each byte is a row. The high bit is the leftmost square.
+fn square(x: u32, y: u32, rows: [u8]) needs { Desk } {
+    let bit: u32 = 128 >> x
+    let black = (rows[y.to_u64()].to_u32() & bit) != 0
+    let ink = if black { BLACK } else { WHITE }
+    Desk.fill(15 + x*20, 29 + y*20, 19, 19, ink)
+}
+
+fn preview(rows: [u8]) needs { Desk } {
+    Desk.pattern(195, 31, 128, 80, rows)
+}
+
+fn redraw(rows: [u8]) needs { Desk } {
+    for y: u32 in 0..8 {
+        for x: u32 in 0..8 { square(x, y, rows) }
+    }
+    preview(rows)
+}
+
+fn button(x: u32, y: u32, w: u32, label: [u8]) needs { Desk } {
+    Desk.fill(x+2, y+2, w, 23, BLACK)
+    Desk.fill(x, y, w, 23, WHITE)
+    Desk.frame(x, y, w, 23)
+    Desk.text(x+(w-Desk.width(label))/2, y+6, label, BLACK)
+}
+
+fn run() -> u32 needs { Desk } {
+    if Desk.window(340, 220, "Mosaic") == 0 { return 1 }
+    let rows: [u8; 8] = [24,60,126,231,231,126,60,24]
+    Desk.fill(0,0,340,220,WHITE)
+    Desk.text(14,9,"Tile",BLACK)
+    Desk.text(193,9,"Repeat",BLACK)
+    Desk.fill(14,28,161,161,BLACK)
+    Desk.frame(192,28,134,86)
+    button(193,129,60,"Invert")
+    button(263,129,60,"Clear")
+    button(193,165,130,"Rotate right")
+    Desk.fill(0,200,340,20,BLACK)
+    Desk.text(12,204,"Drag to draw   /   I  Invert    C  Clear    R  Rotate",WHITE)
+    redraw(rows)
+    let brush: u32 = 0
+    while true {
+        let e = Desk.event()
+        if e == 0 || e == CLOSED { break }
+        let k: u32 = 0
+        if e == KEY { k = Desk.key() }
+        if e == DOWN || e == DRAG {
+            let px = Desk.x()
+            let py = Desk.y()
+            if px >= 15 && px < 175 && py >= 29 && py < 189 {
+                let x = (px.to_u32()-15)/20
+                let y = (py.to_u32()-29)/20
+                let bit: u32 = 128 >> x
+                let old = rows[y.to_u64()].to_u32()
+                if e == DOWN {
+                    brush = if (old & bit) == 0 { 1 } else { 0 }
+                }
+                let next = if brush == 1 { old | bit } else { old & (255-bit) }
+                if next != old {
+                    rows[y.to_u64()] = next.to_u8()
+                    square(x,y,rows)
+                    preview(rows)
+                }
+            } else if e == DOWN {
+                if py >= 129 && py < 152 {
+                    if px >= 193 && px < 253 { k = 105 }
+                    if px >= 263 && px < 323 { k = 99 }
+                }
+                if py >= 165 && py < 188 && px >= 193 && px < 323 { k = 114 }
+            }
+        }
+        if k >= 65 && k <= 90 { k += 32 }
+        if k == 113 { break }
+        if k == 105 || k == 99 {
+            for i in 0..8 {
+                rows[i] = if k == 99 { 0 } else { 255 - rows[i] }
+            }
+            redraw(rows)
+        }
+        if k == 114 {
+            let rotated: [u8; 8] = [0; 8]
+            for i: u32 in 0..8 {
+                for j: u32 in 0..8 {
+                    if (rows[i.to_u64()].to_u32() & (128 >> j)) != 0 {
+                        rotated[j.to_u64()] += (1 << i).to_u8()
+                    }
+                }
+            }
+            rows = rotated
+            redraw(rows)
+        }
+    }
+    0
+}

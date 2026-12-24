@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -euo pipefail
+src=$(realpath "$1")
+name=$(basename "$src" .blood)
+[[ $name =~ ^[a-zA-Z][a-zA-Z0-9_]{0,29}$ && $src == *.blood ]] || exit 2
+cd "$(dirname "$0")"
+engine=${ENGINE:-docker}
+retro=ghcr.io/autc04/retro68@sha256:4209fcd19d391ea8b5323f8e74453ec4e12f8e1c1b496070e77b009c43e70096
+mkdir -p out
+tmp=$(mktemp -d "$PWD/out/work.XXXXXXXX")
+mkdir "$tmp/project"
+cp "$src" "$tmp/project/main.blood"
+cp runtime/{desk,package}.blood "$tmp/project/"
+cp runtime/{wasm-link,transpile.sh,port.c,CMakeLists.txt} "$tmp/"
+flags=(run --rm --platform linux/amd64 --network none --cap-drop ALL --security-opt=no-new-privileges -v "$tmp:/src" -w /src --user "$(id -u):$(id -g)" -e HOME=/tmp)
+if [[ -n "${NATIVE_BLOOD:-}" ]]; then
+ (cd "$tmp/project"
+  export BLOOD_CPU=-mno-simd128 BLOOD_WASM_LD="$tmp/wasm-link"
+  "$NATIVE_BLOOD" check
+  "$NATIVE_BLOOD" build app.root --cdylib --target wasm32-unknown-unknown --release --opt z -o ../app.wasm)
+ "$engine" "${flags[@]}" manifest-tools sh transpile.sh
+else
+ "$engine" "${flags[@]}" manifest-tools sh -ec '
+ cd project
+ blood check
+ blood build app.root --cdylib --target wasm32-unknown-unknown --release --opt z -o ../app.wasm
+ cd ..
+ sh transpile.sh'
+fi
+"$engine" "${flags[@]}" "$retro" sh -ec "cmake -S . -B build -DAPP=$name -DCMAKE_TOOLCHAIN_FILE=/Retro68-build/toolchain/m68k-apple-macos/cmake/retro68.toolchain.cmake && cmake --build build"
+cp "$tmp/build/$name.dsk" "out/$name.dsk"
+echo "Created out/$name.dsk"
+

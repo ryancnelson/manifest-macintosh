@@ -1,0 +1,466 @@
+namespace app
+
+// Undertow: defend three coral banks at the edge of the trench.
+// All coordinates are content pixels. Sprites are centered on 8-pixel lanes.
+const READY: u32 = 0
+const LIVE: u32 = 1
+const PAUSE: u32 = 2
+const SUNK: u32 = 3
+const BETWEEN: u32 = 4
+const CLEAR: u32 = 5
+
+struct Dive {
+    mode: u32
+    wave: u32
+    score: u32
+    best: u32
+    hull: u32
+    seed: u32
+    x: u32
+    origin: u32
+    depth: u32
+    left: bool
+    count: u32
+    alive: [u32; 21]
+    coral: [u32; 9]
+    sx: [u32; 2]
+    sy: [u32; 2]
+    bx: [u32; 3]
+    by: [u32; 3]
+    march: u32
+    drop: u32
+    grace: u32
+    fx: u32
+    fy: u32
+    chain: u32
+}
+
+fn new_dive(best: u32, seed: u32) -> Dive {
+    Dive {
+        mode: READY, wave: 1, score: 0, best: best, hull: 3, seed: seed,
+        x: 176, origin: 48, depth: 42, left: false, count: 21,
+        alive: [1;21], coral: [2;9], sx: [0;2], sy: [0;2],
+        bx: [0;3], by: [0;3], march: 5, drop: 11, grace: 0,
+        fx: 0, fy: 0, chain: 0
+    }
+}
+
+@overflow(wrap)
+fn random(mut b: Dive) -> u32 {
+    b.seed = b.seed * 1664525 + 1013904223
+    b.seed >> 8
+}
+
+fn enemy_x(b: Dive, i: u32) -> u32 {
+    b.origin + (i%7)*40 + ((i/7)%2)*16
+}
+fn enemy_y(b: Dive, i: u32) -> u32 { b.depth + (i/7)*24 }
+fn reef_x(i: u32) -> u32 { 56 + (i/3)*96 + (i%3)*16 }
+fn near(a: u32, b: u32, radius: u32) -> bool {
+    a <= b+radius && b <= a+radius
+}
+
+fn hud(b: Dive) needs { Desk } {
+    Desk.fill(0,0,352,20,WHITE)
+    Desk.mono(8,3,"SCORE",0)
+    Desk.number(45,4,b.score,BLACK)
+    Desk.mono(105,3,"BEST",0)
+    Desk.number(136,4,b.best,BLACK)
+    Desk.mono(194,3,"DIVE",0)
+    Desk.number(226,4,b.wave,BLACK)
+    Desk.mono(260,3,"HULL",0)
+    for i: u32 in 0..3 {
+        Desk.frame(292+i*18,5,15,10)
+        if i < b.hull { Desk.fill(294+i*18,7,11,6,BLACK) }
+    }
+}
+
+fn bank(b: Dive, i: u32) needs { Desk } {
+    let x = reef_x(i)
+    let hp = b.coral[i.to_u64()]
+    if hp == 2 { reef(x,172) }
+    else if hp == 1 { rock(x,172) }
+    else { Desk.fill(x,172,16,9,BLACK) }
+}
+
+fn fleet(b: Dive) needs { Desk } {
+    for i: u32 in 0..21 {
+        if b.alive[i.to_u64()] != 0 {
+            let x = enemy_x(b,i)-8
+            let y = enemy_y(b,i)
+            if i < 7 { bell(x,y) }
+            else if i < 14 { ray(x,y) }
+            else { coil(x,y) }
+        }
+    }
+}
+
+fn weapons(b: Dive) needs { Desk } {
+    for i in 0..2 {
+        if b.sy[i] != 0 { Desk.fill(b.sx[i]-1,b.sy[i],2,7,WHITE) }
+    }
+    for i in 0..3 {
+        if b.by[i] != 0 {
+            Desk.fill(b.bx[i]-2,b.by[i],5,4,WHITE)
+            Desk.fill(b.bx[i],b.by[i]+4,1,3,WHITE)
+        }
+    }
+}
+
+fn center(y: u32, label: [u8]) needs { Desk } {
+    Desk.text((352-Desk.width(label))/2,y,label,WHITE)
+}
+
+fn paint(b: Dive) needs { Desk } {
+    Desk.fill(0,20,352,202,BLACK)
+    hud(b)
+    for i: u32 in 0..22 {
+        Desk.fill(i*16,23,8,1,WHITE)
+        Desk.fill(i*16+8,25,8,1,WHITE)
+    }
+    fleet(b)
+    for i: u32 in 0..9 { bank(b,i) }
+    sub(b.x-16,200)
+    weapons(b)
+    Desk.fill(0,222,352,19,WHITE)
+    Desk.mono(8,225,"A/D MOVE   SPACE FIRE   P PAUSE   R RESTART   Q QUIT",0)
+    if b.mode != LIVE {
+        Desk.fill(60,103,232,62,BLACK)
+        Desk.frame(61,104,230,60)
+        Desk.fill(62,105,228,58,WHITE)
+        Desk.fill(63,106,226,56,BLACK)
+        if b.mode == READY {
+            logo(104,113)
+            center(143,"Space or click to dive")
+        } else {
+            if b.mode == PAUSE { center(115,"DIVE PAUSED") }
+            if b.mode == SUNK { center(115,"HULL LOST") }
+            if b.mode == BETWEEN { center(115,"SECTOR CLEAR") }
+            if b.mode == CLEAR { center(115,"TRENCH SECURED!") }
+            if b.mode == PAUSE { center(139,"Press P to resume") }
+            else if b.mode == BETWEEN { center(139,"Space for the next dive") }
+            else { center(139,"Space to play again") }
+        }
+    }
+}
+
+fn move_to(mut b: Dive, x: u32) needs { Desk } {
+    Desk.fill(b.x-16,200,32,11,BLACK)
+    b.x = x
+    sub(b.x-16,200)
+}
+
+fn fire(mut b: Dive) {
+    for i in 0..2 {
+        if b.sy[i] > 185 { return }
+    }
+    for i in 0..2 {
+        if b.sy[i] == 0 {
+            b.sx[i] = b.x
+            b.sy[i] = 195
+            break
+        }
+    }
+}
+
+fn advance(mut b: Dive) needs { Desk } {
+    // A single bulk erase per marching step saves a full-window repaint.
+    let band = if b.depth > 111 { 171-b.depth } else { 60 }
+    Desk.fill(0,b.depth,352,band,BLACK)
+    if (b.left && b.origin == 24) || (!b.left && b.origin == 80) {
+        b.left = !b.left
+        b.depth += 7
+    } else if b.left { b.origin -= 8 } else { b.origin += 8 }
+    for i: u32 in 0..21 {
+        if b.alive[i.to_u64()] != 0 && enemy_y(b,i)+12 >= 171 {
+            b.mode = SUNK
+            return
+        }
+    }
+    fleet(b)
+    b.march = 7-b.wave
+    if b.count < 12 { b.march -= 1 }
+    if b.count < 6 { b.march -= 2 }
+    if b.march < 2 { b.march = 2 }
+}
+
+fn launch(mut b: Dive) {
+    for n in 0..3 {
+        if b.by[n] == 0 {
+            let start = random(mut b)%7
+            for j: u32 in 0..21 {
+                let i = (2-j/7)*7+(start+j)%7
+                if b.alive[i.to_u64()] != 0 {
+                    b.bx[n] = enemy_x(b,i)
+                    b.by[n] = enemy_y(b,i)+12
+                    break
+                }
+            }
+            break
+        }
+    }
+    b.drop = 16-b.wave*3 + random(mut b)%4
+}
+
+// Every fourth confirmed hit restores the most damaged piece of coral.
+fn repair(mut b: Dive) needs { Desk } {
+    let low: u32 = 0
+    for i: u32 in 0..9 {
+        if b.coral[i.to_u64()] < b.coral[low.to_u64()] { low = i }
+    }
+    if b.coral[low.to_u64()] < 2 {
+        b.coral[low.to_u64()] += 1
+        bank(b,low)
+    }
+}
+
+fn tick(mut b: Dive) needs { Desk } {
+    if b.fy != 0 {
+        Desk.fill(b.fx-8,b.fy,16,12,BLACK)
+        b.fy = 0
+    }
+    let dirty = false
+    let redraw = false
+    for i in 0..2 {
+        let y = b.sy[i]
+        if y != 0 {
+            Desk.fill(b.sx[i]-1,y,2,7,BLACK)
+            if y < 182 && y+7 > 172 { redraw = true }
+            if y <= 38 { b.sy[i] = 0 } else { b.sy[i] -= 10 }
+        }
+    }
+    for n in 0..3 {
+        if b.by[n] != 0 {
+            if b.by[n] >= 166 && b.by[n] <= 180 { redraw = true }
+            Desk.fill(b.bx[n]-2,b.by[n],5,7,BLACK)
+            b.by[n] += 4+b.wave
+        }
+    }
+    if b.grace != 0 {
+        b.grace -= 1
+        if b.grace%2 == 0 { sub(b.x-16,200) }
+        else { Desk.fill(b.x-16,200,32,11,BLACK) }
+    }
+    b.march -= 1
+    if b.march == 0 {
+        advance(mut b)
+        if b.mode != LIVE { paint(b); return }
+    }
+    b.drop -= 1
+    if b.drop == 0 { launch(mut b) }
+    for n in 0..2 {
+        if b.sy[n] != 0 {
+            for j: u32 in 0..21 {
+                let i = 20-j
+                if b.alive[i.to_u64()] != 0 && near(b.sy[n]+3,enemy_y(b,i)+6,9) && near(b.sx[n],enemy_x(b,i),8) {
+                    b.sy[n] = 0
+                    b.alive[i.to_u64()] = 0
+                    b.count -= 1
+                    b.score += (3-i/7)*10*b.wave
+                    if b.score > b.best { b.best = b.score }
+                    if b.fy != 0 { Desk.fill(b.fx-8,b.fy,16,12,BLACK) }
+                    b.fx = enemy_x(b,i)
+                    b.fy = enemy_y(b,i)
+                    burst(b.fx-8,b.fy)
+                    b.chain += 1
+                    if b.chain == 4 {
+                        b.chain = 0
+                        repair(mut b)
+                    }
+                    dirty = true
+                    break
+                }
+            }
+        }
+    }
+    if b.count == 0 {
+        b.mode = if b.wave == 3 { CLEAR } else { BETWEEN }
+        paint(b)
+        return
+    }
+    for n in 0..3 {
+        let y = b.by[n]
+        if y >= 166 && y <= 180 {
+            for i: u32 in 0..9 {
+                let x = reef_x(i)
+                if b.bx[n] >= x && b.bx[n] < x+16 && b.coral[i.to_u64()] != 0 {
+                    b.coral[i.to_u64()] -= 1
+                    b.by[n] = 0
+                    redraw = true
+                    break
+                }
+            }
+        }
+        if y >= 194 {
+            if b.grace == 0 && near(b.x,b.bx[n],16) {
+                b.by[n] = 0
+                b.hull -= 1
+                b.grace = 16
+                dirty = true
+                Desk.beep()
+                if b.hull == 0 {
+                    b.mode = SUNK
+                    paint(b)
+                    return
+                }
+            } else if y > 209 { b.by[n] = 0 }
+        }
+    }
+    if redraw { for i: u32 in 0..9 { bank(b,i) } }
+    if dirty { hud(b) }
+    weapons(b)
+}
+
+fn input(mut b: Dive, key: u32) needs { Desk } {
+    if key == 114 {
+        b = new_dive(b.best,Desk.seed())
+        paint(b)
+        return
+    }
+    if b.mode == PAUSE {
+        if key == 112 || key == 32 { b.mode = LIVE; paint(b) }
+        return
+    }
+    if b.mode != LIVE {
+        if key == 32 {
+            if b.mode == BETWEEN {
+                let old = b.score
+                let wave = b.wave+1
+                let hull = b.hull
+                b = new_dive(b.best,Desk.seed())
+                b.wave = wave
+                b.score = old
+                b.hull = hull
+            } else if b.mode != READY { b = new_dive(b.best,Desk.seed()) }
+            b.mode = LIVE
+            paint(b)
+        }
+        return
+    }
+    if key == 112 { b.mode = PAUSE; paint(b) }
+    if (key == 97 || key == 259) && b.x > 16 { move_to(mut b,b.x-16) }
+    if (key == 100 || key == 258) && b.x < 336 { move_to(mut b,b.x+16) }
+    if key == 32 { fire(mut b) }
+}
+
+@overflow(wrap)
+fn elapsed(now: u32, then: u32) -> u32 { now-then }
+
+fn run() -> u32 needs { Desk } {
+    if Desk.window(352,241,"Undertow") == 0 { return 1 }
+    let b = new_dive(0,Desk.seed())
+    paint(b)
+    let last = Desk.millis()
+    while true {
+        let e: u32 = 0
+        if b.mode == LIVE {
+            let age = elapsed(Desk.millis(),last)
+            if age >= 84 {
+                last = Desk.millis()
+                tick(mut b)
+                Desk.show()
+                e = Desk.wait(0)
+            } else { e = Desk.wait(84-age) }
+        } else { e = Desk.event(); last = Desk.millis() }
+        if e == CLOSED || e == 0 { break }
+        if e == KEY {
+            let k = Desk.key()
+            if k >= 65 && k <= 90 { k += 32 }
+            if k == 113 { break }
+            input(mut b,k)
+        }
+        if e == DOWN || e == DRAG {
+            if b.mode != LIVE {
+                if e == DOWN { input(mut b,32) }
+            } else {
+                let x = Desk.x()
+                if x >= 0 && x < 352 {
+                    let lane = (x.to_u32()+4)/8*8
+                    if lane >= 16 && lane <= 336 { move_to(mut b,lane) }
+                }
+                if e == DOWN { fire(mut b) }
+            }
+        }
+    }
+    0
+}
+
+fn bell(x: u32, y: u32) needs { Desk } {
+    let pixels: [u8; 24] = [
+        252, 63, 240, 15, 227, 199, 199, 227, 140, 49, 153, 153, 128, 1, 204, 51,
+        235, 215, 219, 219, 189, 189, 253, 191
+    ]
+    Desk.bitmap(x,y,16,12,pixels)
+}
+fn ray(x: u32, y: u32) needs { Desk } {
+    let pixels: [u8; 24] = [
+        127, 254, 31, 248, 142, 113, 130, 65, 192, 3, 229, 167, 240, 15, 252, 63,
+        254, 127, 254, 255, 255, 127, 255, 191
+    ]
+    Desk.bitmap(x,y,16,12,pixels)
+}
+fn coil(x: u32, y: u32) needs { Desk } {
+    let pixels: [u8; 24] = [
+        248, 31, 243, 207, 230, 103, 236, 55, 204, 51, 134, 97, 160, 5, 182, 109,
+        214, 107, 237, 183, 221, 187, 190, 125
+    ]
+    Desk.bitmap(x,y,16,12,pixels)
+}
+fn sub(x: u32, y: u32) needs { Desk } {
+    let pixels: [u8; 44] = [
+        255, 254, 127, 255, 255, 254, 127, 255, 255, 248, 31, 255, 255, 224, 7, 255,
+        240, 0, 0, 15, 227, 156, 231, 7, 102, 214, 181, 131, 7, 156, 231, 1,
+        112, 0, 0, 7, 254, 0, 0, 127, 255, 207, 243, 255
+    ]
+    Desk.bitmap(x,y,32,11,pixels)
+}
+fn burst(x: u32, y: u32) needs { Desk } {
+    let pixels: [u8; 24] = [
+        190, 251, 222, 247, 251, 223, 238, 119, 116, 46, 192, 3, 244, 47, 238, 119,
+        251, 223, 222, 247, 190, 251, 255, 127
+    ]
+    Desk.bitmap(x,y,16,12,pixels)
+}
+fn reef(x: u32, y: u32) needs { Desk } {
+    let pixels: [u8; 18] = [
+        254, 63, 230, 51, 167, 99, 178, 109, 152, 41, 192, 7, 240, 15, 224, 7,
+        192, 3
+    ]
+    Desk.bitmap(x,y,16,9,pixels)
+}
+fn rock(x: u32, y: u32) needs { Desk } {
+    let pixels: [u8; 18] = [
+        255, 255, 255, 255, 255, 247, 220, 247, 196, 199, 240, 15, 248, 95, 227, 15,
+        198, 3
+    ]
+    Desk.bitmap(x,y,16,9,pixels)
+}
+fn logo(x: u32, y: u32) needs { Desk } {
+    let pixels: [u8; 378] = [
+        143, 248, 227, 254, 56, 0, 126, 0, 3, 128, 7, 224, 0, 63, 0, 126,
+        63, 227, 143, 248, 227, 254, 56, 0, 126, 0, 3, 128, 7, 224, 0, 63,
+        0, 126, 63, 227, 143, 248, 227, 254, 56, 0, 126, 0, 3, 128, 7, 224,
+        0, 63, 0, 126, 63, 227, 143, 248, 224, 126, 56, 255, 142, 63, 255, 143,
+        248, 255, 143, 248, 255, 142, 63, 227, 143, 248, 224, 126, 56, 255, 142, 63,
+        255, 143, 248, 255, 143, 248, 255, 142, 63, 227, 143, 248, 224, 126, 56, 255,
+        142, 63, 255, 143, 248, 255, 143, 248, 255, 142, 63, 227, 143, 248, 224, 126,
+        56, 255, 142, 63, 255, 143, 248, 255, 143, 248, 255, 142, 63, 227, 143, 248,
+        224, 126, 56, 255, 142, 63, 255, 143, 248, 255, 143, 248, 255, 142, 63, 227,
+        143, 248, 224, 126, 56, 255, 142, 63, 255, 143, 248, 255, 143, 248, 255, 142,
+        63, 227, 143, 248, 227, 142, 56, 255, 142, 0, 31, 128, 7, 255, 143, 248,
+        255, 142, 56, 227, 143, 248, 227, 142, 56, 255, 142, 0, 31, 128, 7, 255,
+        143, 248, 255, 142, 56, 227, 143, 248, 227, 142, 56, 255, 142, 0, 31, 128,
+        7, 255, 143, 248, 255, 142, 56, 227, 143, 248, 227, 240, 56, 255, 142, 63,
+        255, 142, 63, 255, 143, 248, 255, 142, 56, 227, 143, 248, 227, 240, 56, 255,
+        142, 63, 255, 142, 63, 255, 143, 248, 255, 142, 56, 227, 143, 248, 227, 240,
+        56, 255, 142, 63, 255, 142, 63, 255, 143, 248, 255, 142, 56, 227, 143, 248,
+        227, 240, 56, 255, 142, 63, 255, 143, 199, 255, 143, 248, 255, 142, 56, 227,
+        143, 248, 227, 240, 56, 255, 142, 63, 255, 143, 199, 255, 143, 248, 255, 142,
+        56, 227, 143, 248, 227, 240, 56, 255, 142, 63, 255, 143, 199, 255, 143, 248,
+        255, 142, 56, 227, 240, 7, 227, 254, 56, 0, 126, 0, 3, 143, 248, 255,
+        143, 255, 0, 127, 199, 31, 240, 7, 227, 254, 56, 0, 126, 0, 3, 143,
+        248, 255, 143, 255, 0, 127, 199, 31, 240, 7, 227, 254, 56, 0, 126, 0,
+        3, 143, 248, 255, 143, 255, 0, 127, 199, 31
+    ]
+    Desk.bitmap(x,y,144,21,pixels)
+}

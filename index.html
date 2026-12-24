@@ -1,0 +1,26 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Manifest Macintosh</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e7e4d7;color:#1a2f28;font:16px/1.5 system-ui}main{max-width:680px;margin:auto;padding:40px 18px}header{display:flex;align-items:center;gap:16px;font:14px monospace;letter-spacing:1px}h1{font-size:clamp(32px,7vw,51px);line-height:1;letter-spacing:-2px;margin:24px 0 12px}form,section{background:#fffdf3;border:2px solid;border-radius:12px;box-shadow:4px 4px;padding:18px;margin:24px 0}textarea,button,a{font:inherit}textarea{display:block;width:100%;border:1px solid #68776b;background:white;border-radius:6px;padding:12px;margin:12px 0}button{cursor:pointer;background:#ffcb67;padding:10px;border:1.5px solid;border-radius:6px;font-weight:650;color:inherit;flex:1}button:disabled{opacity:.6}nav{display:flex;gap:6px;flex-wrap:wrap}form button{width:100%;background:#184736;color:white}a{color:#185844}small{display:block;margin-top:10px}pre{white-space:pre-wrap;overflow-wrap:anywhere}svg{width:50px}p{margin:10px 0}</style>
+<main><header><svg viewBox="0 0 50 56" fill="none" stroke="currentColor" stroke-width="3"><rect x="3" y="2" width="44" height="48" rx="4"/><rect x="9" y="8" width="32" height="25" fill="#ffcb67" rx="2"/><path d="M18 14v5m14-5v5M18 24q7 7 14 0M25 42h14M9 54h32"/></svg>MAC PLUS · 68000 · 4 MB</header>
+<h1>Manifest Macintosh</h1><p>Describe a small System 7 app and build a native Macintosh floppy.</p>
+<form><label>What would you like to make?<textarea rows="4" required maxlength="1800">A tea timer with a three-minute countdown. Press Space to start or pause.</textarea></label><button>Generate &amp; build</button><small>Uses GitHub Models. Your prompt goes to the model provider.</small></form>
+<b>Try a sample without AI</b><p>Choose a counter, pixel editor or arcade game.</p><nav><button>Welcome</button><button>Mosaic</button><button>Undertow</button></nav>
+<section hidden aria-live="polite"><pre></pre><div></div></section>
+<p>Open <a href="https://infinitemac.org/" target="_blank" rel="noopener">Infinite Mac</a>. In a custom configuration keep System 7 as the startup disk. Add a second disk with +, choose Disk File and select your downloaded .dsk. Click Run and open the application from Finder.</p>
+<script>
+const result=document.querySelector('section'),msg=result.querySelector('pre'),links=result.querySelector('div')
+async function build(body){
+ result.hidden=false;links.replaceChildren();msg.textContent='Building your floppy… The first build may take several minutes.'
+ document.querySelectorAll('button').forEach(b=>b.disabled=true)
+ try{
+ const r=await fetch('/build',{method:'POST',headers:{'X-Manifest':'1','Content-Type':'application/json'},body:JSON.stringify(body)})
+ const name=await r.text()
+ if(!r.ok||!/^\w+$/.test(name))throw Error(name.slice(-1800))
+ msg.textContent=name+' is ready.'
+ for(const [ext,title] of [['dsk','Download floppy'],['blood','Blood source']]){
+ const a=document.createElement('a');a.textContent=title;a.href='/out/'+name+'.'+ext;links.append(a,'  ')}
+ }catch(e){msg.textContent=e.message}finally{document.querySelectorAll('button').forEach(b=>b.disabled=false)}
+}
+document.querySelector('form').onsubmit=e=>{e.preventDefault();build({prompt:document.querySelector('textarea').value})}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>build({sample:b.textContent}))
+</script></main></html>

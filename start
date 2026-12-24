@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -eu
+cd "$(dirname "$0")"
+mkdir -p out
+nohup python3 demo.py >out/demo.log 2>&1 </dev/null &
